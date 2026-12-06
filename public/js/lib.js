@@ -127,6 +127,75 @@ export function emblem(name, color, cls = 'emb') {
 }
 export const emblemFor = (i) => ORDER[i % ORDER.length];
 
+/* ---------- Minecraft-style item icons (16x16, original pixel art, fixed colours) ---------- */
+const N = 16;
+const blank = () => Array.from({ length: N }, () => Array(N).fill('.'));
+const put = (g, x, y, ch) => { if (x >= 0 && x < N && y >= 0 && y < N) g[y][x] = ch; };
+const rows = (list) => { const g = blank(); list.forEach(([y, off, s]) => [...s].forEach((ch, i) => put(g, off + i, y, ch))); return g; };
+function outline(g) {
+  const o = g.map((r) => [...r]);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (g[y][x] !== '.') continue;
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => (g[y + dy]?.[x + dx] ?? '.') !== '.')) o[y][x] = 'k';
+  }
+  return o;
+}
+function sword(blade, bladeLight) {
+  const g = blank();
+  for (let i = 6; i <= 14; i++) { put(g, i, 15 - i, bladeLight); put(g, i - 1, 15 - i, blade); }
+  put(g, 14, 1, bladeLight); // tip
+  for (let j = -2; j <= 2; j++) put(g, 5 + j, 10 + j, 'y');
+  for (let i = 2; i <= 4; i++) put(g, i, 15 - i, 'b');
+  put(g, 1, 14, 'y');
+  return g;
+}
+function shield(base, trim) {
+  const g = blank();
+  for (let y = 1; y <= 14; y++) {
+    const hw = y <= 9 ? 6 : Math.max(0, 6 - (y - 9) * 1.3);
+    for (let x = 0; x < N; x++) { const d = Math.abs(x - 7.5); if (d <= hw) put(g, x, y, d > hw - 1 || y === 1 ? trim : base); }
+  }
+  for (let y = 3; y <= 11; y++) { put(g, 7, y, 'y'); put(g, 8, y, 'y'); }
+  for (let x = 5; x <= 10; x++) { put(g, x, 5, 'y'); put(g, x, 6, 'y'); }
+  return g;
+}
+const helmet = (c, l, d) => rows([
+  [2, 4, 'llcccccc'], [3, 3, 'lllccccccd'], [4, 2, 'llllcccccddd'], [5, 2, 'lcccccccccdd'], [6, 2, 'cccccccccccd'],
+  [7, 2, 'cckkkkkkkkcd'], [8, 2, 'cckkkkkkkkcd'], [9, 2, 'ccc......ccd'], [10, 2, 'ccc......ccd'], [11, 2, 'cdd......ddd']
+]).map((r) => r.map((ch) => ({ c, l, d }[ch] ?? ch)));
+const gemstone = (c, l, d) => rows([
+  [2, 5, 'llllcc'], [3, 3, 'lllllccccd'], [4, 2, 'llllcccccddd'], [5, 2, 'lllcccccccdd'], [6, 3, 'lcccccccdd'],
+  [7, 4, 'ccccccdd'], [8, 5, 'ccccdd'], [9, 6, 'ccdd'], [10, 7, 'cd']
+]).map((r) => r.map((ch) => ({ c, l, d }[ch] ?? ch)));
+const crown = () => rows([
+  [3, 2, 'y....yy....y'], [4, 2, 'yy..yyyy..yy'], [5, 2, 'yyyyyyyyyyyy'], [6, 2, 'ylyyyyyyyyyo'], [7, 2, 'yyyyyyyyyyyo'],
+  [8, 2, 'yyyrryyrryyo'], [9, 2, 'oooooooooooo']
+]);
+const ICONS = [
+  () => sword('s', 'w'), () => shield('i', 'q'), () => helmet('#37c6c0', '#9ff2ee', '#1b7f7a'),
+  () => gemstone('#2fbf5f', '#8cf0a8', '#177a3a'), crown
+];
+const PAL = { k: '#1b1b22', y: '#f4c542', o: '#b8860b', l: '#fff3b0', b: '#7a4b22', r: '#e04a4a', s: '#aeb7c0', w: '#e6ebef', i: '#8d99a6', q: '#c9d2da' };
+function svgOf(g, cls) {
+  let r = '';
+  outline(g).forEach((row, y) => row.forEach((ch, x) => { if (ch !== '.') r += `<rect x="${x}" y="${y}" width="1" height="1" fill="${PAL[ch] || ch}"/>`; }));
+  return raw(`<svg class="${cls}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`);
+}
+export const rankIcon = (i, cls = 'emb') => svgOf(ICONS[i % ICONS.length](), cls);
+
+/* coin stack: 1 to 4 gold coins depending on the package position */
+export function coinIcon(i, cls = 'gem') {
+  const spots = [[[8, 8, 7]], [[5, 5.5, 5.5], [10, 10, 5.5]], [[4.5, 10.5, 5], [11, 10.5, 5], [8, 4.5, 5]], [[4.5, 4.5, 4.7], [11, 4.5, 4.7], [4.5, 11, 4.7], [11, 11, 4.7]]][Math.min(i, 3)];
+  const g = blank();
+  for (const [cx, cy, rad] of spots) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const d = Math.hypot(x + .5 - cx - .5, y + .5 - cy - .5);
+    if (d > rad) continue;
+    g[y][x] = d > rad - 1.1 ? 'o' : (x + y < cx + cy - rad * .6 ? 'l' : 'y');
+    if (rad > 6 && Math.abs(x - cx) <= 1 && Math.abs(y - cy) <= 3 && d < rad - 2) g[y][x] = 'o';
+  }
+  return svgOf(g, cls);
+}
+
 /* ---------- hero scene: a small pixel landscape painted on a canvas ---------- */
 export function paintScene(canvas) {
   const W = 192, H = 108;

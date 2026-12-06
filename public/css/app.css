@@ -113,7 +113,7 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
 .rank{--c:#9db0c4;position:relative;background:var(--surface);display:flex;flex-direction:column;padding:24px 20px 20px;transition:background-color .2s var(--ease),transform .2s var(--ease)}
 .rank::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--c)}
 .rank:hover{background:var(--raised);transform:translateY(-4px)}
-.rank .emb{width:56px;height:56px;margin:8px 0 20px;image-rendering:pixelated}
+.rank .emb{width:80px;height:80px;margin:4px 0 16px;image-rendering:pixelated}
 .rank h3{font-family:var(--display);font-weight:600;font-size:24px;color:var(--c);letter-spacing:.02em}
 .rank .price{font-size:32px;font-weight:500;margin:4px 0 12px;font-variant-numeric:tabular-nums}
 .rank .price small{font-size:14px;color:var(--muted);margin-left:4px}
@@ -128,7 +128,7 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
 .coins{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 .pack{background:var(--surface);padding:24px;display:flex;flex-direction:column;gap:4px;transition:background-color .2s var(--ease),transform .2s var(--ease)}
 .pack:hover{background:var(--raised);transform:translateY(-4px)}
-.pack .gem{width:40px;height:40px;margin-bottom:16px;image-rendering:pixelated}
+.pack .gem{width:64px;height:64px;margin-bottom:12px;image-rendering:pixelated}
 .pack .amt{font-size:32px;font-weight:500;font-variant-numeric:tabular-nums}
 .pack .nm{color:var(--text2);font-size:14px;margin-bottom:16px}
 .pack .pr{font-size:20px;margin-bottom:16px;font-variant-numeric:tabular-nums;margin-top:auto}

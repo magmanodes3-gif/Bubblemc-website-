@@ -1,4 +1,4 @@
-import { html, raw, mount, esc, $, $$, api, toast, copyText, icon, brand, zeyronLogo, zeyronLockup, paintNight, usd, n0, when, emblem, emblemFor, paintScene } from './lib.js';
+import { html, raw, mount, esc, $, $$, api, toast, copyText, icon, brand, zeyronLogo, zeyronLockup, paintNight, usd, n0, when, rankIcon, coinIcon, paintScene } from './lib.js';
 
 const S = { settings: {}, ranks: [], packages: [], announcements: [], user: null };
 const main = $('#main');
@@ -121,7 +121,7 @@ function orderLink(what) {
 
 function rankCard(r, i, compact = false) {
   return html`<article class="rank notch" style="--c:${r.color}">
-    ${emblem(emblemFor(i), r.color)}
+    ${rankIcon(i)}
     <h3>${r.name}</h3>
     <div class="price">${usd(r.price_cents)}</div>
     <p class="desc">${r.description}</p>
@@ -136,7 +136,7 @@ const ranksGrid = (compact) => S.ranks.length
 const gemColors = ['#62d26f', '#4cc3f0', '#b58bff', '#ffb83d'];
 const packsGrid = () => S.packages.length
   ? html`<div class="coins">${S.packages.map((p, i) => html`<article class="pack notch">
-      ${emblem('gem', gemColors[i % gemColors.length], 'gem')}
+      ${coinIcon(i)}
       <div class="amt">${n0(p.coins)}</div><div class="nm">${p.name}</div>
       <div class="pr">${usd(p.price_cents)}</div>
       <a class="btn" href="${orderLink(`${n0(p.coins)} coins (${usd(p.price_cents)})`)}" target="_blank" rel="noopener">${brand('whatsapp')}Order coins</a></article>`)}</div>`
