@@ -150,7 +150,8 @@ async function openOrder(id, after) {
         <dt>Method</dt><dd>${o.method_name} · ${o.country}</dd>
         <dt>Transaction ID</dt><dd class="mono">${o.txn_id}</dd>
         <dt>Customer note</dt><dd>${o.customer_note || '–'}</dd><dt>Placed</dt><dd>${when(o.created_at)}</dd></dl>
-      <a href="/api/orders/${o.id}/screenshot" target="_blank" rel="noopener"><img class="shot" src="/api/orders/${o.id}/screenshot" alt="Payment screenshot"></a>
+      ${o.screenshot ?html`<a href="/api/orders/${o.id}/screenshot" target="_blank" rel="noopener"><img class="shot" src="/api/orders/${o.id}/screenshot" alt="Payment screenshot"></a>`
+        : html`<p class="t2">The payment screenshot was sent to the staff Discord channel (look for ${o.invoice_no}). It is not stored on the website.</p>`}
       <ul class="timeline">${o.events.map((e) => html`<li><time>${when(e.created_at)}</time><span><b>${STATUS_LABEL[e.status]}</b>${e.actor ? ` by ${e.actor}` : ''}${e.note ? ` · ${e.note}` : ''}</span></li>`)}</ul>
       <form class="form" id="of"><label class="f">Message to the player (required when rejecting)<textarea class="input" name="note" maxlength="500"></textarea></label>
         <div class="order-actions">${FLOW[o.status].map(([s, label, cls]) => html`<button class="btn ${cls}" value="${s}">${label}</button>`)}

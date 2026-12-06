@@ -45,6 +45,37 @@ async function discord(embed) {
   return true;
 }
 
+/** True when payment screenshots can be delivered to Discord instead of being stored on this server. */
+export const proofToDiscord = () => webhookValid;
+
+/**
+ * Sends the new-order alert with the payment screenshot attached.
+ * Rejects if Discord does not accept it, so the caller can refuse the order instead of losing the proof.
+ */
+export async function sendOrderWithProof(o, file) {
+  const name = `payment-${o.invoice_no}.${file.ext}`;
+  const embed = {
+    title: `New order ${o.invoice_no}`,
+    description: 'Waiting for payment verification. The payment screenshot is attached.',
+    color: 0xd9a441,
+    url: SITE_URL ? `${SITE_URL}/#/admin` : undefined,
+    fields: [
+      { name: 'Player', value: clip(o.mc_username, 64), inline: true },
+      { name: 'Item', value: clip(o.item_type === 'coins' ? `${o.item_name} (${o.coins_amount} coins)` : o.item_name, 128), inline: true },
+      { name: 'Amount', value: `${usd(o.amount_cents)} (${o.pay_currency} ${o.pay_amount})`, inline: true },
+      { name: 'Method', value: clip(`${o.method_name} · ${o.country}`, 128), inline: true },
+      { name: 'Transaction ID', value: clip(o.txn_id, 64), inline: true }
+    ],
+    image: { url: `attachment://${name}` },
+    timestamp: new Date().toISOString()
+  };
+  const form = new FormData();
+  form.set('payload_json', JSON.stringify({ username: 'BubbleMC Store', allowed_mentions: { parse: [] }, embeds: [embed], attachments: [{ id: 0, filename: name }] }));
+  form.set('files[0]', new Blob([file.buffer], { type: file.ext === 'jpg' ? 'image/jpeg' : `image/${file.ext}` }), name);
+  const r = await fetch(WEBHOOK, { method: 'POST', body: form, signal: AbortSignal.timeout(20_000) });
+  if (!r.ok) throw new Error(`Discord webhook returned ${r.status}`);
+}
+
 export function notifyNewOrder(o) {
   if (!webhookValid) return;
   discord({

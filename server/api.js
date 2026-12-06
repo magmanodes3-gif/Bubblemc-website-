@@ -9,7 +9,7 @@ import { db, tx, getSettings, UPLOAD_DIR } from './db.js';
 import { startSession, endSession, dropUserSessions, requireUser, publicUser } from './auth.js';
 import { checkServer } from './mcstatus.js';
 import { invoiceHtml } from './invoice.js';
-import { notifyNewOrder, notifyOrderStatus, notifyOrderCancelledByPlayer, canEmail, sendPasswordReset } from './notify.js';
+import { notifyNewOrder, sendOrderWithProof, proofToDiscord,notifyOrderStatus, notifyOrderCancelledByPlayer, canEmail, sendPasswordReset } from './notify.js';
 
 export const api = express.Router();
 
@@ -144,7 +144,7 @@ const money = (usdCents, rate, cur) => {
 
 api.post('/orders', requireUser, limiter(60, 15, 'Too many orders submitted, try again later'),
   (req, res, next) => upload.single('screenshot')(req, res, (err) => err ? bad(res, err.code === 'LIMIT_FILE_SIZE' ? 'Screenshot must be under 5 MB' : 'Upload failed') : next()),
-  (req, res) => {
+  async (req, res) => {
     const b = req.body || {};
     const type = b.item_type === 'coins' ? 'coins' : b.item_type === 'rank' ? 'rank' : null;
     if (!type) return bad(res, 'Choose a rank or coin package');
@@ -165,8 +165,13 @@ api.post('/orders', requireUser, limiter(60, 15, 'Too many orders submitted, try
     if (db.prepare("SELECT 1 FROM orders WHERE lower(txn_id)=lower(?) AND method_id=? AND status NOT IN ('rejected','cancelled')").get(txn, m.id))
       return bad(res, 'An order with this transaction ID already exists', 409);
 
-    const file = `${crypto.randomBytes(16).toString('hex')}.${ext}`;
-    fs.writeFileSync(path.join(UPLOAD_DIR, file), req.file.buffer, { flag: 'wx' });
+    // With a Discord webhook the screenshot goes to staff there and is never kept on this server.
+    const toDiscord = proofToDiscord();
+    let file = '';
+    if (!toDiscord) {
+      file = `${crypto.randomBytes(16).toString('hex')}.${ext}`;
+      fs.writeFileSync(path.join(UPLOAD_DIR, file), req.file.buffer, { flag: 'wx' });
+    }
     const payAmount = money(item.price_cents, m.rate, m.currency);
     const id = tx(() => {
       const r = db.prepare(`INSERT INTO orders(user_id,mc_username,item_type,item_id,item_name,coins_amount,amount_cents,country,method_id,method_name,pay_currency,pay_amount,txn_id,screenshot,customer_note)
@@ -177,7 +182,16 @@ api.post('/orders', requireUser, limiter(60, 15, 'Too many orders submitted, try
       db.prepare('INSERT INTO order_events(order_id,actor_id,status,note) VALUES(?,?,?,?)').run(oid, req.user.id, 'pending', 'Order placed. Waiting for staff to verify your payment.');
       return oid;
     });
-    notifyNewOrder(db.prepare('SELECT * FROM orders WHERE id=?').get(id));
+    const order = db.prepare('SELECT * FROM orders WHERE id=?').get(id);
+    if (toDiscord) {
+      try { await sendOrderWithProof(order, { buffer: req.file.buffer, ext }); }
+      catch (e) {
+        // staff never saw the proof, so do not keep an order they cannot verify
+        console.error('[orders] could not deliver screenshot to Discord:', e.message);
+        tx(() => { db.prepare('DELETE FROM order_events WHERE order_id=?').run(id); db.prepare('DELETE FROM orders WHERE id=?').run(id); });
+        return bad(res, 'We could not send your payment proof to our staff. Please try again in a minute.', 502);
+      }
+    } else notifyNewOrder(order);
     notifyOrderStatus(id, 'pending');
     res.json({ id });
   });
@@ -212,8 +226,8 @@ function ownOrder(req, res) {
 
 api.get('/orders/:id/screenshot', requireUser, (req, res) => {
   const o = ownOrder(req, res); if (!o) return;
-  const file = path.join(UPLOAD_DIR, path.basename(o.screenshot));
-  if (!fs.existsSync(file)) return bad(res, 'File missing', 404);
+  const file = o.screenshot ? path.join(UPLOAD_DIR, path.basename(o.screenshot)) : '';
+  if (!file || !fs.existsSync(file)) return bad(res, 'File missing', 404);
   res.set({ 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'" });
   res.sendFile(file);
 });
