@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server/index.js"
+    "start": "node server/index.js",
+    "worker:dev": "wrangler dev",
+    "worker:deploy": "wrangler deploy"
   },
   "engines": {
     "node": ">=22.13"
@@ -17,5 +19,8 @@
     "helmet": "^8.0.0",
     "multer": "^2.5.0",
     "nodemailer": "^10.6.3"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
   }
 }

@@ -177,7 +177,7 @@ admin.put('/settings', (req, res) => {
       for (const k of Object.keys(SETTING_DEFAULTS)) {
         if (req.body?.[k] === undefined) continue;
         const v = String(req.body[k]).trim().slice(0, 2000);
-        if (/_url$|^dev_website$|_discord$|_whatsapp$/.test(k) && v && !/^https?:\/\//i.test(v)) throw new Error(`${k} must start with http:// or https://`);
+        if (/_url$|^dev_website$|_discord$|_whatsapp$/.test(k) && v && k !== 'order_whatsapp' && !/^https?:\/\//i.test(v)) throw new Error(`${k} must start with http:// or https://`);
         db.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(k, v);
         changed.push(k);
       }

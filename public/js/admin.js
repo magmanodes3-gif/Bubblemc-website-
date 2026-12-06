@@ -239,9 +239,10 @@ const SETTINGS = [
   ['Developer credit (footer)', [['dev_whatsapp', 'WhatsApp link'], ['dev_discord', 'Discord link'], ['dev_website', 'Website link']]]
 ];
 async function settingsTab(el, S) {
-  const [cur, nt, bk] = await Promise.all([api('/admin/settings'), api('/admin/notifications'), api('/admin/backup')]);
+  const lite = S.features?.accounts === false;
+  const [cur, nt, bk] = lite ? [await api('/admin/settings'), {}, {}] : await Promise.all([api('/admin/settings'), api('/admin/notifications'), api('/admin/backup')]);
   mount(el, html`<div class="adm-top"><h2>Website content</h2></div>
-    <div class="card form" style="max-width:720px;margin-bottom:24px"><h3>Backups</h3>
+    <div ${lite ? raw('hidden') : ''}><div class="card form" style="max-width:720px;margin-bottom:24px"><h3>Backups</h3>
       ${bk.configured ? html`<p class="t2">Daily copies of the database and payment screenshots go to Cloudflare R2. The newest ${bk.keep} database copies are kept.
         ${bk.lastOkAt ? html`Last successful backup: <b>${when(bk.lastOkAt)}</b>.` : 'No backup has run yet.'}
         ${bk.last?.action === 'backup.failed' ? html`<br><span class="neg">Last attempt failed: ${bk.last.details}</span>` : ''}</p>
@@ -250,7 +251,7 @@ async function settingsTab(el, S) {
     <div class="card form" style="max-width:720px;margin-bottom:24px"><h3>Order notifications</h3>
       <p class="t2">${nt.discord ? 'Discord alerts for new orders are on.' : 'Discord alerts are off.'} ${nt.email ? 'Player emails are on.' : 'Player emails are off.'}
         ${nt.discord && nt.email ? '' : html`<br><span class="hint">Set <span class="mono">DISCORD_WEBHOOK_URL</span> and the <span class="mono">SMTP_*</span> / <span class="mono">MAIL_FROM</span> variables on the server, then restart. See the README.</span>`}</p>
-      ${nt.discord || nt.email ? html`<form id="tf" class="row" style="align-items:end"><label class="f">Send a test email to ${nt.discord ? '(leave empty for Discord only)' : ''}<input class="input" type="email" name="to" maxlength="120" placeholder="you@example.com"></label><button class="btn">Send test</button></form><div class="hint" id="tres" role="status"></div>` : ''}</div>
+      ${nt.discord || nt.email ? html`<form id="tf" class="row" style="align-items:end"><label class="f">Send a test email to ${nt.discord ? '(leave empty for Discord only)' : ''}<input class="input" type="email" name="to" maxlength="120" placeholder="you@example.com"></label><button class="btn">Send test</button></form><div class="hint" id="tres" role="status"></div>` : ''}</div></div>
     <form class="form" id="sf" style="max-width:720px">
     ${SETTINGS.map(([title, fields]) => html`<div class="card form"><h3>${title}</h3>${fields.map(([k, l, t]) => t === 'area'
       ? html`<label class="f">${l}<textarea class="input" name="${k}" maxlength="2000">${cur[k]}</textarea></label>`
@@ -283,20 +284,26 @@ async function settingsTab(el, S) {
 }
 
 /* ---------- shell ---------- */
-const TABS = [
+const ALL_TABS = [
   ['orders', 'Orders'], ['players', 'Players and coins'], ['ledger', 'Coin transactions'], ['ranks', 'Ranks'], ['packages', 'Coin packages'],
   ['payments', 'Payment methods'], ['announcements', 'Announcements'], ['settings', 'Website content'], ['audit', 'Admin activity']
 ];
+const LITE_TABS = ['ranks', 'packages', 'announcements', 'settings', 'audit'];
 
 export async function renderAdmin(main, S) {
-  let tab = sessionStorage.getItem('admTab') || 'orders';
+  // The Cloudflare Worker version has no accounts or orders (orders go through WhatsApp)
+  const lite = S.features?.accounts === false;
+  const TABS = lite ? ALL_TABS.filter(([k]) => LITE_TABS.includes(k)) : ALL_TABS;
+  let tab = sessionStorage.getItem('admTab');
+  if (!TABS.some(([k]) => k === tab)) tab = TABS[0][0];
   const stats = await api('/admin/stats');
   const shell = async (refreshStats) => {
     if (refreshStats) Object.assign(stats, await api('/admin/stats'));
     mount(main, html`<div class="wrap"><div class="adm"><nav class="adm-nav" aria-label="Admin">
       ${TABS.map(([k, t]) => html`<button data-t="${k}" aria-selected="${String(k === tab)}">${t}${k === 'orders' && stats.pending ? html`<span class="cnt">${stats.pending}</span>` : ''}</button>`)}</nav>
       <section><div class="stat-row" style="grid-template-columns:repeat(3,1fr)">
-        <div class="card"><small>Pending orders</small><b>${stats.pending}</b></div><div class="card"><small>Verified revenue</small><b>${usd(stats.revenueCents)}</b></div><div class="card"><small>Players</small><b>${n0(stats.users)}</b></div></div>
+        ${lite ? html`<div class="card"><small>Ranks for sale</small><b>${stats.ranks}</b></div><div class="card"><small>Coin packages</small><b>${stats.packages}</b></div><div class="card"><small>Announcements shown</small><b>${stats.announcements}</b></div>`
+          : html`<div class="card"><small>Pending orders</small><b>${stats.pending}</b></div><div class="card"><small>Verified revenue</small><b>${usd(stats.revenueCents)}</b></div><div class="card"><small>Players</small><b>${n0(stats.users)}</b></div>`}</div>
       <div id="pane"><div class="loading">Loading…</div></div></section></div></div>`);
     $$('[data-t]', main).forEach((b) => b.addEventListener('click', () => { tab = b.dataset.t; sessionStorage.setItem('admTab', tab); shell(true); }));
     const pane = $('#pane', main);
