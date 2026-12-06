@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { db, tx, audit, adjustCoins, getSettings, SETTING_DEFAULTS } from './db.js';
 import { requireAdmin, dropUserSessions } from './auth.js';
 import { notifyOrderStatus, notifyStatus, sendTests } from './notify.js';
+import { runBackup, lastBackup } from './backup.js';
 
 export const admin = express.Router();
 admin.use(requireAdmin);
@@ -94,6 +95,12 @@ admin.post('/orders/:id/status', (req, res) => {
     notifyOrderStatus(Number(req.params.id), status, note || defaultNote(status));
     res.json({ ok: true });
   } catch (e) { bad(res, e.message); }
+});
+
+admin.get('/backup', (_req, res) => res.json(lastBackup()));
+admin.post('/backup/run', async (req, res) => {
+  audit(req.user, 'backup.manual', 'backup', '', 'started from the admin panel');
+  try { res.json(await runBackup()); } catch (e) { bad(res, e.message); }
 });
 
 admin.get('/notifications', (_req, res) => res.json(notifyStatus()));

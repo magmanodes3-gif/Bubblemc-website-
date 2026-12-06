@@ -6,6 +6,7 @@ import './db.js';
 import { attachUser, csrfGuard } from './auth.js';
 import { api } from './api.js';
 import { admin } from './admin.js';
+import { startBackupSchedule } from './backup.js';
 
 const app = express();
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -44,6 +45,8 @@ app.use((err, _req, res, _next) => {
   console.error(err);
   res.status(err.status || 500).json({ error: err.status && err.status < 500 ? err.message : 'Something went wrong' });
 });
+
+startBackupSchedule();
 
 const port = Number(process.env.PORT) || 3000;
 app.listen(port, () => console.log(`BubbleMC site running on http://localhost:${port}`));

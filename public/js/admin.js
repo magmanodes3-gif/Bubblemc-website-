@@ -238,8 +238,14 @@ const SETTINGS = [
   ['Developer credit (footer)', [['dev_whatsapp', 'WhatsApp link'], ['dev_discord', 'Discord link'], ['dev_website', 'Website link']]]
 ];
 async function settingsTab(el, S) {
-  const [cur, nt] = await Promise.all([api('/admin/settings'), api('/admin/notifications')]);
+  const [cur, nt, bk] = await Promise.all([api('/admin/settings'), api('/admin/notifications'), api('/admin/backup')]);
   mount(el, html`<div class="adm-top"><h2>Website content</h2></div>
+    <div class="card form" style="max-width:720px;margin-bottom:24px"><h3>Backups</h3>
+      ${bk.configured ? html`<p class="t2">Daily copies of the database and payment screenshots go to Cloudflare R2. The newest ${bk.keep} database copies are kept.
+        ${bk.lastOkAt ? html`Last successful backup: <b>${when(bk.lastOkAt)}</b>.` : 'No backup has run yet.'}
+        ${bk.last?.action === 'backup.failed' ? html`<br><span class="neg">Last attempt failed: ${bk.last.details}</span>` : ''}</p>
+        <div><button class="btn" id="bk">Back up now</button> <span class="hint" id="bkres" role="status"></span></div>`
+        : html`<p class="t2">Backups are off.<br><span class="hint">Set <span class="mono">R2_ACCOUNT_ID</span>, <span class="mono">R2_ACCESS_KEY_ID</span>, <span class="mono">R2_SECRET_ACCESS_KEY</span> and <span class="mono">R2_BUCKET</span> on the server, then restart. See the README.</span></p>`}</div>
     <div class="card form" style="max-width:720px;margin-bottom:24px"><h3>Order notifications</h3>
       <p class="t2">${nt.discord ? 'Discord alerts for new orders are on.' : 'Discord alerts are off.'} ${nt.email ? 'Player emails are on.' : 'Player emails are off.'}
         ${nt.discord && nt.email ? '' : html`<br><span class="hint">Set <span class="mono">DISCORD_WEBHOOK_URL</span> and the <span class="mono">SMTP_*</span> / <span class="mono">MAIL_FROM</span> variables on the server, then restart. See the README.</span>`}</p>
@@ -249,6 +255,14 @@ async function settingsTab(el, S) {
       ? html`<label class="f">${l}<textarea class="input" name="${k}" maxlength="2000">${cur[k]}</textarea></label>`
       : html`<label class="f">${l}<input class="input" name="${k}" value="${cur[k]}" maxlength="300"></label>`)}</div>`)}
     <div class="err" id="serr"></div><div><button class="btn primary">Save content</button></div></form>`);
+  $('#bk', el)?.addEventListener('click', (e) => {
+    e.target.disabled = true; $('#bkres', el).textContent = 'Backing up…';
+    guard(async () => {
+      try { const r = await api('/admin/backup/run', { method: 'POST' }); $('#bkres', el).textContent = `Done: ${r.detail}`; }
+      catch (er) { $('#bkres', el).textContent = `Failed: ${er.message}`; }
+      finally { e.target.disabled = false; }
+    });
+  });
   $('#tf', el)?.addEventListener('submit', (e) => {
     e.preventDefault();
     guard(async () => {
