@@ -233,7 +233,7 @@ async function auditTab(el) {
 
 /* ---------- settings ---------- */
 const SETTINGS = [
-  ['Server', [['server_name', 'Server name'], ['server_ip', 'Server IP'], ['server_port', 'Port'], ['store_dns', 'Store DNS (reference only)'], ['discord_url', 'Discord invite URL']]],
+  ['Server', [['server_name', 'Server name'], ['server_ip', 'Server IP'], ['server_port', 'Port'], ['store_dns', 'Store DNS (reference only)'], ['discord_url', 'Discord invite URL'], ['order_whatsapp', 'Order WhatsApp number (with country code, e.g. 923001234567)']]],
   ['Home page', [['hero_title', 'Hero title'], ['hero_sub', 'Hero text', 'area'], ['store_note', 'Store notice', 'area'], ['footer_note', 'Footer text', 'area']]],
   ['ZeyronCloud hosting page', [['zeyroncloud_url', 'Website URL'], ['zeyroncloud_whatsapp', 'WhatsApp link (https://wa.me/...)'], ['zeyroncloud_discord', 'Discord link'], ['hosting_features', 'Feature list (one per line)', 'area']]],
   ['Developer credit (footer)', [['dev_whatsapp', 'WhatsApp link'], ['dev_discord', 'Discord link'], ['dev_website', 'Website link']]]

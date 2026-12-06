@@ -31,8 +31,7 @@ function renderChrome() {
     </nav>
     <div class="nav-r">
       <a class="btn ghost sm discord-btn" href="${s.discord_url}" target="_blank" rel="noopener">${brand('discord')}Discord</a>
-      ${u ? html`<a class="nav-user" href="#/account">${u.username}</a><button class="btn sm" data-act="logout">${icon('out')}Log out</button>`
-          : html`<a class="nav-user" href="#/login">Log in</a><a class="btn primary sm" href="#/register">Register</a>`}
+      ${u?.role === 'admin' ? html`<button class="btn sm" data-act="logout">${icon('out')}Log out</button>` : ''}
       <button class="btn ghost sm menu-btn" data-act="menu" aria-label="Menu">${icon('menu')}</button>
     </div></div>`);
   $('#nav').classList.remove('open');
@@ -41,7 +40,7 @@ function renderChrome() {
   mount($('#footer'), html`<div class="wrap foot">
       <div><a class="logo" href="#/">${logoSvg}${s.server_name}</a>
         <p class="about">${s.footer_note || 'A Minecraft server. Purchases are checked and delivered by staff.'}</p></div>
-      <div><h4>Store</h4><ul><li><a href="#/ranks">Ranks</a></li><li><a href="#/coins">Coins</a></li><li><a href="#/account">My orders</a></li></ul></div>
+      <div><h4>Store</h4><ul><li><a href="#/ranks">Ranks</a></li><li><a href="#/coins">Coins</a></li></ul></div>
       <div><h4>Network</h4><ul><li><a href="#/status">Server status</a></li><li><a class="with-ico" href="#/hosting">${zeyronLogo('zc-mini')}Minecraft hosting</a></li><li><a class="with-ico" href="${s.discord_url}" target="_blank" rel="noopener">${brand('discord')}Discord</a></li></ul></div>
       <div><h4>Join</h4><ul><li class="mono">${s.server_ip}:${s.server_port}</li><li><button class="btn sm" data-copy="${s.server_ip}:${s.server_port}">${icon('copy')}Copy IP</button></li></ul></div>
     </div>
@@ -83,7 +82,7 @@ window.addEventListener('hashchange', () => { renderChrome(); route(); });
 const routes = [
   [/^\/?$/, viewHome], [/^\/store$/, viewStore], [/^\/ranks$/, viewRanks], [/^\/coins$/, viewCoins],
   [/^\/status$/, viewStatus], [/^\/hosting$/, viewHosting], [/^\/login$/, () => viewAuth('login')], [/^\/register$/, () => viewAuth('register')],
-  [/^\/forgot$/, viewForgot], [/^\/reset$/, viewReset], [/^\/checkout\/(rank|coins)\/(\d+)$/, viewCheckout], [/^\/account$/, viewAccount], [/^\/admin$/, viewAdmin]
+  [/^\/forgot$/, viewForgot], [/^\/reset$/, viewReset], [/^\/checkout\/(rank|coins)\/(\d+)$/, () => { location.hash = '#/store'; }],[/^\/account$/, viewAccount], [/^\/admin$/, viewAdmin]
 ];
 let routeToken = 0;
 async function route() {
@@ -111,6 +110,15 @@ const needLogin = () => {
 /* ---------- shared blocks ---------- */
 const lines = (t) => String(t || '').split('\n').map((x) => x.trim()).filter(Boolean);
 
+/** WhatsApp link with the order typed in. Falls back to Discord until an order number is set in Admin. */
+function orderLink(what) {
+  const raw = String(S.settings.order_whatsapp || '');
+  const num = (raw.match(/wa\.me\/(\d+)/) || [])[1] || raw.replace(/\D/g, '');
+  if (num.length < 8) return S.settings.discord_url;
+  const text = `Hi ${S.settings.server_name}, I want to buy ${what}.\nMy Minecraft username: `;
+  return `https://wa.me/${num}?text=${encodeURIComponent(text)}`;
+}
+
 function rankCard(r, i, compact = false) {
   return html`<article class="rank notch" style="--c:${r.color}">
     ${emblem(emblemFor(i), r.color)}
@@ -118,7 +126,7 @@ function rankCard(r, i, compact = false) {
     <div class="price">${usd(r.price_cents)}</div>
     <p class="desc">${r.description}</p>
     <ul>${lines(r.benefits).map((b) => html`<li>${icon('check')}<span>${b}</span></li>`)}</ul>
-    <a class="btn" href="#/checkout/rank/${r.id}">Buy ${r.name}</a>
+    <a class="btn" href="${orderLink(`the ${r.name} rank (${usd(r.price_cents)})`)}" target="_blank" rel="noopener">${brand('whatsapp')}Order ${r.name}</a>
   </article>`;
 }
 const ranksGrid = (compact) => S.ranks.length
@@ -131,14 +139,14 @@ const packsGrid = () => S.packages.length
       ${emblem('gem', gemColors[i % gemColors.length], 'gem')}
       <div class="amt">${n0(p.coins)}</div><div class="nm">${p.name}</div>
       <div class="pr">${usd(p.price_cents)}</div>
-      <a class="btn" href="#/checkout/coins/${p.id}">Buy coins</a></article>`)}</div>`
+      <a class="btn" href="${orderLink(`${n0(p.coins)} coins (${usd(p.price_cents)})`)}" target="_blank" rel="noopener">${brand('whatsapp')}Order coins</a></article>`)}</div>`
   : html`<div class="empty card">No coin packages are for sale right now.</div>`;
 
 const howItWorks = () => html`<div class="steps">
-  <div class="step"><h3>Choose</h3><p>Pick a rank or coin package and your country.</p></div>
-  <div class="step"><h3>Pay</h3><p>Send the payment using the details shown for your method.</p></div>
-  <div class="step"><h3>Submit proof</h3><p>Enter the transaction ID and upload a screenshot. The order starts as pending.</p></div>
-  <div class="step"><h3>Staff verify</h3><p>An admin checks the payment, approves or rejects it, and delivers it in game.</p></div></div>`;
+  <div class="step"><h3>Choose</h3><p>Pick a rank or coin package and tap Order.</p></div>
+  <div class="step"><h3>Message us</h3><p>WhatsApp opens with your order typed in. Add your Minecraft username and send it.</p></div>
+  <div class="step"><h3>Pay</h3><p>Staff reply with the payment details for your country. Send the payment and share the proof in the chat.</p></div>
+  <div class="step"><h3>Get it in game</h3><p>Staff check the payment and deliver your purchase by hand.</p></div></div>`;
 
 const statusDot = (on) => raw(`<span class="dot ${on ? 'on' : 'off'}"></span>`);
 
@@ -189,11 +197,11 @@ function viewStore() {
     <section class="section tight"><div class="head"><h2>How it works</h2></div>${howItWorks()}</section></div>`);
 }
 function viewRanks() {
-  mount(main, html`<div class="wrap"><div class="page-head"><h1>Ranks</h1><p>Prices are in US dollars. You pay in your local currency at checkout.</p></div>
+  mount(main, html`<div class="wrap"><div class="page-head"><h1>Ranks</h1><p>Prices are in US dollars. Staff tell you the amount in your local currency on WhatsApp.</p></div>
     ${ranksGrid(false)}<section class="section tight"><div class="notice">${S.settings.store_note}</div></section></div>`);
 }
 function viewCoins() {
-  mount(main, html`<div class="wrap"><div class="page-head"><h1>Coins</h1><p>Coins are added to your balance after staff verify the payment.</p></div>
+  mount(main, html`<div class="wrap"><div class="page-head"><h1>Coins</h1><p>Coins are added by staff after they verify your payment.</p></div>
     ${packsGrid()}<section class="section tight"><div class="notice">${S.settings.store_note}</div></section></div>`);
 }
 
