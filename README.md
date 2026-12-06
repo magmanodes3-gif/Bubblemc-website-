@@ -29,6 +29,10 @@ On first run an admin account is created and its login is written to `data/FIRST
 Both are best effort: if Discord or the mail server is down, the order still goes through and the error is logged.
 Use Admin → Website content → Order notifications to send a test.
 
+**Password reset.** The "Forgot your password?" link only appears when `SMTP_HOST`, `MAIL_FROM` and `SITE_URL` are all set. Links are built from `SITE_URL` (never from request headers), expire after 1 hour, work once, and sign the player out everywhere when used.
+
+**Cancelling orders.** Players can cancel their own orders while they are still pending. Once staff approve or reject an order it can no longer be cancelled by the player.
+
 ### Backups to Cloudflare R2 (recommended)
 
 Nothing is stored on the server's disk. Each day the site uploads a compressed database snapshot and any new payment

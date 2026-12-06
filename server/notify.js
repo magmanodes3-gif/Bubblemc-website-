@@ -72,15 +72,15 @@ const STATUS_COPY = {
   cancelled: ['Order cancelled', 'Your order was cancelled.']
 };
 
-async function email(to, subject, lines, orderLink) {
+async function email(to, subject, lines, orderLink, label = 'View your orders') {
   if (!transport) return false;
   const s = getSettings();
-  const text = `${lines.join('\n')}\n\n${orderLink ? `View your orders: ${orderLink}\n\n` : ''}${s.server_name}`;
+  const text = `${lines.join('\n')}\n\n${orderLink ? `${label}: ${orderLink}\n\n` : ''}${s.server_name}`;
   const body = lines.map((l) => `<p style="margin:0 0 12px">${esc(l)}</p>`).join('');
   await transport.sendMail({
     from: MAIL_FROM, to, subject,
     text,
-    html: `<div style="font:15px/1.5 system-ui,Segoe UI,sans-serif;color:#171a1d;max-width:520px">${body}${orderLink ? `<p><a href="${esc(orderLink)}">View your orders</a></p>` : ''}<p style="color:#5d6770">${esc(s.server_name)}</p></div>`
+    html: `<div style="font:15px/1.5 system-ui,Segoe UI,sans-serif;color:#171a1d;max-width:520px">${body}${orderLink ? `<p><a href="${esc(orderLink)}">${esc(label)}</a></p>` : ''}<p style="color:#5d6770">${esc(s.server_name)}</p></div>`
   });
   return true;
 }
@@ -97,6 +97,32 @@ export function notifyOrderStatus(orderId, status, note) {
   if (status === 'approved' || status === 'completed') lines.push('Your invoice is available in your account.');
   email(o.email, `${title} (${o.invoice_no})`, lines, SITE_URL ? `${SITE_URL}/#/account` : '')
     .catch((e) => console.error('[notify] email:', e.message));
+}
+
+/** Password reset links need both a mail server and a trusted public address (never taken from request headers). */
+export const canEmail = () => !!transport && !!SITE_URL;
+
+export function sendPasswordReset(user, token) {
+  const link = `${SITE_URL}/#/reset?token=${encodeURIComponent(token)}`;
+  email(user.email, 'Reset your BubbleMC password', [
+    `Hi ${user.username},`,
+    'Someone asked to reset the password for your account. Use the link below within 1 hour to choose a new password.',
+    'If this was not you, ignore this email and your password stays the same.'
+  ], link, 'Reset your password').catch((e) => console.error('[notify] reset email:', e.message));
+}
+
+export function notifyOrderCancelledByPlayer(o) {
+  if (!webhookValid) return;
+  discord({
+    title: `Order ${o.invoice_no} cancelled by the player`,
+    color: 0x7a858e,
+    fields: [
+      { name: 'Player', value: clip(o.mc_username, 64), inline: true },
+      { name: 'Item', value: clip(o.item_name, 128), inline: true },
+      { name: 'Transaction ID', value: clip(o.txn_id, 64), inline: true }
+    ],
+    timestamp: new Date().toISOString()
+  }).catch((e) => console.error('[notify] discord:', e.message));
 }
 
 /* ---------- admin test buttons ---------- */

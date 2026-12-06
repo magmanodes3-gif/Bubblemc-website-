@@ -61,6 +61,14 @@ document.addEventListener('click', async (e) => {
     setTimeout(() => (cp.innerHTML = old), 1600);
     return;
   }
+  const cx = e.target.closest('[data-cancel]');
+  if (cx) {
+    if (!confirm('Cancel this order? If you already paid, contact staff on Discord before cancelling.')) return;
+    cx.disabled = true;
+    try { await api(`/orders/${cx.dataset.cancel}/cancel`, { method: 'POST' }); toast('Order cancelled'); route(); }
+    catch (er) { toast(er.message, true); cx.disabled = false; }
+    return;
+  }
   const a = e.target.closest('[data-act]');
   if (!a) return;
   if (a.dataset.act === 'menu') $('#nav').classList.toggle('open');
@@ -75,7 +83,7 @@ window.addEventListener('hashchange', () => { renderChrome(); route(); });
 const routes = [
   [/^\/?$/, viewHome], [/^\/store$/, viewStore], [/^\/ranks$/, viewRanks], [/^\/coins$/, viewCoins],
   [/^\/status$/, viewStatus], [/^\/hosting$/, viewHosting], [/^\/login$/, () => viewAuth('login')], [/^\/register$/, () => viewAuth('register')],
-  [/^\/checkout\/(rank|coins)\/(\d+)$/, viewCheckout], [/^\/account$/, viewAccount], [/^\/admin$/, viewAdmin]
+  [/^\/forgot$/, viewForgot], [/^\/reset$/, viewReset], [/^\/checkout\/(rank|coins)\/(\d+)$/, viewCheckout], [/^\/account$/, viewAccount], [/^\/admin$/, viewAdmin]
 ];
 let routeToken = 0;
 async function route() {
@@ -268,7 +276,8 @@ function viewAuth(mode) {
       ${reg ? html`<p class="hint">At least 8 characters.</p>` : ''}
       <div class="err" id="err" role="alert"></div>
       <button class="btn primary lg block">${reg ? 'Create account' : 'Log in'}</button></form>
-    <p class="alt">${reg ? html`Already registered? <a href="#/login">Log in</a>` : html`New here? <a href="#/register">Create an account</a>`}</p></div>`);
+    <p class="alt">${reg ? html`Already registered? <a href="#/login">Log in</a>` : html`New here? <a href="#/register">Create an account</a>`}
+      ${!reg && S.features?.passwordReset ? html`<br><a href="#/forgot">Forgot your password?</a>` : ''}</p></div>`);
   $('#f').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target, btn = $('button', f); btn.disabled = true;
@@ -279,6 +288,55 @@ function viewAuth(mode) {
       const next = sessionStorage.getItem('next'); sessionStorage.removeItem('next');
       location.hash = next && next.startsWith('#/') ? next : '#/account';
     } catch (er) { $('#err').textContent = er.message; btn.disabled = false; }
+  });
+}
+
+/* ---------- password reset ---------- */
+function viewForgot() {
+  if (S.user) { location.hash = '#/account'; return; }
+  if (!S.features?.passwordReset) {
+    mount(main, html`<div class="auth"><h1>Reset password</h1><p class="sub">Password reset by email is not available right now. Ask a staff member on <a href="${S.settings.discord_url}" target="_blank" rel="noopener" style="text-decoration:underline">Discord</a> and they will reset it for you.</p><p class="alt"><a href="#/login">Back to log in</a></p></div>`);
+    return;
+  }
+  mount(main, html`<div class="auth"><h1>Reset password</h1><p class="sub">Enter the email on your account. If it matches, we send a link that works for 1 hour.</p>
+    <form class="form" id="f"><label class="f">Email<input class="input" type="email" name="email" required maxlength="120" autocomplete="email"></label>
+      <div class="err" id="err" role="alert"></div><button class="btn primary lg block">Send reset link</button></form>
+    <p class="alt"><a href="#/login">Back to log in</a></p></div>`);
+  $('#f').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('button', e.target); btn.disabled = true;
+    try {
+      await api('/auth/forgot', { method: 'POST', body: { email: e.target.email.value } });
+      mount($('.auth'), html`<h1>Check your email</h1><p class="sub">If that email has an account, a reset link is on its way. It works for 1 hour. Check your spam folder too.</p><p class="alt"><a href="#/login">Back to log in</a></p>`);
+    } catch (er) { $('#err').textContent = er.message; btn.disabled = false; }
+  });
+}
+
+function viewReset() {
+  const token = new URLSearchParams(location.hash.split('?')[1] || '').get('token');
+  if (token) history.replaceState(null, '', '#/reset'); // keep the token out of the address bar and history
+  if (!token) {
+    mount(main, html`<div class="auth"><h1>Link not valid</h1><p class="sub">This reset link is missing or incomplete.</p><a class="btn primary" href="#/forgot">Request a new link</a></div>`);
+    return;
+  }
+  mount(main, html`<div class="auth"><h1>Choose a new password</h1><p class="sub">At least 8 characters. You will be signed out everywhere.</p>
+    <form class="form" id="f"><label class="f">New password<input class="input" type="password" name="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
+      <label class="f">Repeat it<input class="input" type="password" name="again" minlength="8" maxlength="72" autocomplete="new-password" required></label>
+      <div class="err" id="err" role="alert"></div><button class="btn primary lg block">Save password</button></form></div>`);
+  $('#f').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target, err = $('#err');
+    if (f.password.value !== f.again.value) { err.textContent = 'The two passwords do not match'; return; }
+    const btn = $('button', f); btn.disabled = true;
+    try {
+      await api('/auth/reset', { method: 'POST', body: { token, password: f.password.value } });
+      toast('Password changed. Log in with the new one.');
+      location.hash = '#/login';
+    } catch (er) {
+      err.innerHTML = '';
+      mount(err, html`${er.message} <a href="#/forgot" style="text-decoration:underline">Request a new link</a>`);
+      btn.disabled = false;
+    }
   });
 }
 
@@ -390,7 +448,8 @@ function orderCard(o) {
     <ul class="timeline">${o.events.map((e) => html`<li><time>${when(e.created_at)}</time><span>${e.note || STATUS_LABEL[e.status]}</span></li>`)}</ul>
     <div class="order-actions">${ok ? html`<a class="btn sm" href="/api/orders/${o.id}/invoice" target="_blank" rel="noopener">${icon('file')}View invoice</a>
       <a class="btn sm ghost" href="/api/orders/${o.id}/invoice?download=1">${icon('down')}Download</a>`
-      : html`<span class="hint">Your invoice appears here once the payment is verified.</span>`}</div></article>`;
+      : o.status === 'pending' ? html`<span class="hint">Your invoice appears here once the payment is verified.</span>` : ''}
+      ${o.status === 'pending' ? html`<button class="btn sm ghost" data-cancel="${o.id}">Cancel order</button>` : ''}</div></article>`;
 }
 
 /* ---------- admin ---------- */

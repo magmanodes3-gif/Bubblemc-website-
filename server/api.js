@@ -9,7 +9,7 @@ import { db, tx, getSettings, UPLOAD_DIR } from './db.js';
 import { startSession, endSession, dropUserSessions, requireUser, publicUser } from './auth.js';
 import { checkServer } from './mcstatus.js';
 import { invoiceHtml } from './invoice.js';
-import { notifyNewOrder, notifyOrderStatus } from './notify.js';
+import { notifyNewOrder, notifyOrderStatus, notifyOrderCancelledByPlayer, canEmail, sendPasswordReset } from './notify.js';
 
 export const api = express.Router();
 
@@ -27,7 +27,8 @@ api.get('/bootstrap', (req, res) => {
     announcements: db.prepare('SELECT id,title,body,created_at FROM announcements WHERE active=1 ORDER BY id DESC LIMIT 5').all(),
     ranks: db.prepare('SELECT id,name,color,price_cents,description,benefits FROM ranks WHERE active=1 ORDER BY sort,price_cents,id').all(),
     packages: db.prepare('SELECT id,name,coins,price_cents FROM coin_packages WHERE active=1 ORDER BY sort,price_cents,id').all(),
-    user: publicUser(req.user)
+    user: publicUser(req.user),
+    features: { passwordReset: canEmail() }
   });
 });
 
@@ -53,6 +54,46 @@ api.post('/auth/login', limiter(15, 20, 'Too many login attempts, try again in a
   startSession(req, res, u.id);
   res.json({ user: publicUser(u) });
 });
+
+/* ---------- password reset by email ---------- */
+const RESET_TTL_MS = 60 * 60 * 1000;
+const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+
+api.post('/auth/forgot', limiter(15, 5, 'Too many reset requests, try again later'), (req, res) => {
+  if (!canEmail()) return bad(res, 'Password reset by email is not available. Ask staff on Discord.', 503);
+  const email = String(req.body?.email || '').trim();
+  // identical answer whether or not the account exists, so emails cannot be probed
+  if (EMAIL_RE.test(email)) {
+    const u = db.prepare('SELECT id,username,email,banned FROM users WHERE email=?').get(email);
+    if (u && !u.banned && !u.email.endsWith('@admin.local')
+      && !db.prepare("SELECT 1 FROM password_resets WHERE user_id=? AND created_at > datetime('now','-1 minute')").get(u.id)) {
+      const token = crypto.randomBytes(32).toString('base64url');
+      tx(() => {
+        db.prepare('DELETE FROM password_resets WHERE user_id=?').run(u.id);
+        db.prepare('INSERT INTO password_resets(token_hash,user_id,expires_at) VALUES(?,?,?)').run(sha(token), u.id, Date.now() + RESET_TTL_MS);
+      });
+      sendPasswordReset(u, token);
+    }
+  }
+  res.json({ ok: true });
+});
+
+api.post('/auth/reset', limiter(15, 10, 'Too many attempts, try again later'), (req, res) => {
+  const { token = '', password = '' } = req.body || {};
+  if (typeof password !== 'string' || password.length < 8 || password.length > 72) return bad(res, 'Password must be 8 to 72 characters');
+  const ok = tx(() => {
+    const row = db.prepare('SELECT user_id,expires_at FROM password_resets WHERE token_hash=?').get(sha(String(token)));
+    if (!row) return false;
+    db.prepare('DELETE FROM password_resets WHERE user_id=?').run(row.user_id); // single use
+    if (row.expires_at < Date.now()) return false;
+    db.prepare('UPDATE users SET pass_hash=? WHERE id=?').run(bcrypt.hashSync(password, 11), row.user_id);
+    dropUserSessions(row.user_id);
+    return true;
+  });
+  if (!ok) return bad(res, 'This reset link is invalid or has expired. Request a new one.');
+  res.json({ ok: true });
+});
+setInterval(() => db.prepare('DELETE FROM password_resets WHERE expires_at<?').run(Date.now()), 3600_000).unref();
 
 api.post('/auth/logout', (req, res) => { endSession(req, res); res.json({ ok: true }); });
 
@@ -147,6 +188,20 @@ api.get('/orders', requireUser, (req, res) => {
   const orders = db.prepare(`SELECT ${ORDER_COLS} FROM orders WHERE user_id=? ORDER BY id DESC`).all(req.user.id);
   const ev = db.prepare('SELECT status,note,created_at FROM order_events WHERE order_id=? ORDER BY id');
   res.json(orders.map((o) => ({ ...o, events: ev.all(o.id) })));
+});
+
+api.post('/orders/:id/cancel', requireUser, (req, res) => {
+  const id = Number(req.params.id);
+  // the status check is part of the UPDATE, so a staff approval at the same moment cannot be overwritten
+  const done = tx(() => {
+    const r = db.prepare("UPDATE orders SET status='cancelled', updated_at=datetime('now') WHERE id=? AND user_id=? AND status='pending'").run(id, req.user.id);
+    if (!r.changes) return false;
+    db.prepare('INSERT INTO order_events(order_id,actor_id,status,note) VALUES(?,?,?,?)').run(id, req.user.id, 'cancelled', 'You cancelled this order.');
+    return true;
+  });
+  if (!done) return bad(res, 'Only your own pending orders can be cancelled', 409);
+  notifyOrderCancelledByPlayer(db.prepare('SELECT * FROM orders WHERE id=?').get(id));
+  res.json({ ok: true });
 });
 
 function ownOrder(req, res) {
