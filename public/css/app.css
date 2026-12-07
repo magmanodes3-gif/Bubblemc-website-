@@ -5,7 +5,7 @@
   --accent:#62d26f; --accent-ink:#0b1a0d;
   --good:#6cc47a; --warn:#d9a441; --bad:#e07a6f; --info:#6fb3d9;
   --font:'Hanken Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
-  --display:'Pixelify Sans','Hanken Grotesk',system-ui,sans-serif;
+  --display:'Jersey 15','Hanken Grotesk',system-ui,sans-serif;
   --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
   --ease:cubic-bezier(.2,.7,.2,1);
   --notch:4px;
@@ -348,3 +348,56 @@ footer{background:none}
 .zc-cta{border-color:rgba(124,58,237,.45)}
 .zc-cta h2{margin-bottom:0}
 @media(max-width:860px){.zc-hero{grid-template-columns:1fr;gap:32px}}
+
+/* ---------- type: Jersey 15 (keeps C and O apart, one weight) ---------- */
+h1,h2,.logo,.rank h3,.pack .amt{font-family:var(--display);font-weight:400}
+h1{font-size:clamp(56px,7.5vw,92px);line-height:.95}
+h2{font-size:clamp(36px,4.2vw,46px);line-height:1}
+.logo{font-size:30px;line-height:1}
+.page-head h1,.zc-hero h1{font-size:clamp(48px,6vw,72px)}
+.auth h1{font-size:48px}
+.adm-top h2{font-size:36px}
+
+/* the menu button belongs to small screens only */
+.btn.menu-btn{display:none}
+@media(max-width:860px){.btn.menu-btn{display:inline-flex}}
+
+/* ---------- hero: text sits on the calm side of the scene ---------- */
+.hero{background:#070b13}
+.hero::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(7,11,19,.84),rgba(7,11,19,.56) 34%,rgba(7,11,19,0) 56%)}
+.hero-copy h1{text-shadow:0 4px 0 rgba(0,0,0,.45)}
+
+/* ---------- inventory slots: every item sits in one ---------- */
+.slot,.step::before{background:#0c0e10;box-shadow:inset 3px 3px 0 rgba(0,0,0,.6),inset -3px -3px 0 rgba(232,236,240,.11)}
+.slot{display:grid;place-items:center}
+.rank{padding:16px 16px 20px}
+.rank::before{content:none}
+.rank .slot{height:128px;margin-bottom:16px;border-bottom:3px solid var(--c)}
+.rank .emb{width:96px;height:96px;margin:0}
+.rank h3{font-size:34px;line-height:1}
+.pack .slot{width:96px;height:96px;margin-bottom:16px}
+.pack .gem{width:64px;height:64px;margin:0}
+.pack .amt{font-size:48px;line-height:1}
+.step{border-top:0;padding-top:0}
+.step::before{content:counter(s);width:40px;height:40px;display:grid;place-items:center;font-family:var(--display);font-size:24px;color:var(--accent);margin-bottom:16px}
+
+@media(max-width:600px){
+  /* scene moves under the actions instead of behind the text */
+  .hero{min-height:0}
+  .hero canvas{top:auto;height:260px;object-position:74% 100%;-webkit-mask-image:linear-gradient(transparent,#000 30%);mask-image:linear-gradient(transparent,#000 30%)}
+  .hero::after{content:none}
+  .hero-in{padding-bottom:232px}
+  .ranks.compact{grid-template-columns:1fr 1fr;gap:12px}
+  .ranks.compact .rank{padding:12px}
+  .ranks.compact .slot{height:96px}
+  .ranks.compact .emb{width:64px;height:64px}
+  .ranks.compact .btn{padding:0 8px;font-size:14px}
+  .ranks.compact .btn .brand{display:none}
+}@media(max-width:600px){
+  .ipbox .addr{padding:0 12px}
+  .ipbox .addr b{font-size:15px}
+  .ipbox .btn{padding:0 12px}
+  .hero .hero-actions{display:grid;grid-template-columns:1fr 1fr}
+  .hero .hero-actions .btn{padding:0 8px;font-size:15px}
+}
+.rank .btn .brand{fill:currentColor}

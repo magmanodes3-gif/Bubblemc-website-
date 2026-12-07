@@ -104,34 +104,15 @@ export function paintNight(canvas) {
   }
 }
 
-/* ---------- pixel emblems for ranks and coin packs ---------- */
-const ART = {
-  sword: ['........ll', '.......l##', '......l##d', '.....l##d.', '....l##d..', '.d.l##d...', '.dd##d....', '..dd#.....', '.d#dd.....', 'd##.......'],
-  shield: ['.########.', '##llll####', '#l######d#', '#l######d#', '#l######d#', '#l######d#', '.#l####d#.', '..#l##d#..', '...####...', '....##....'],
-  helm: ['...####...', '..#llll#..', '.#l#####d.', '.#######d.', '.#ddddddd.', '.#d.dd.dd.', '.#d.dd.dd.', '.#######d.', '..##..##..', '..##..##..'],
-  gem: ['...####...', '..#llll#..', '.#l####d#.', '##########', '#l######d#', '.#l####d#.', '..#l##d#..', '...#ld#...', '....##....', '..........'],
-  crown: ['..........', '#...##...#', '##..##..##', '###.##.###', '##########', '#l########', '##########', '#dddddddd#', '##########', '..........']
-};
-const ORDER = ['sword', 'shield', 'helm', 'gem', 'crown'];
-function shade(hex, f) {
-  const n = parseInt(hex.slice(1), 16);
-  const ch = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(f >= 0 ? v + (255 - v) * f : v * (1 + f)))));
-  return '#' + ch.map((v) => v.toString(16).padStart(2, '0')).join('');
-}
-export function emblem(name, color, cls = 'emb') {
-  const rows = ART[name] || ART.gem;
-  const c = { '#': color, l: shade(color, .35), d: shade(color, -.35) };
-  let r = '';
-  rows.forEach((row, y) => [...row].forEach((ch, x) => { if (c[ch]) r += `<rect x="${x}" y="${y}" width="1" height="1" fill="${c[ch]}"/>`; }));
-  return raw(`<svg class="${cls}" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`);
-}
-export const emblemFor = (i) => ORDER[i % ORDER.length];
-
 /* ---------- Minecraft-style item icons (16x16, original pixel art, fixed colours) ---------- */
 const N = 16;
 const blank = () => Array.from({ length: N }, () => Array(N).fill('.'));
 const put = (g, x, y, ch) => { if (x >= 0 && x < N && y >= 0 && y < N) g[y][x] = ch; };
-const rows = (list) => { const g = blank(); list.forEach(([y, off, s]) => [...s].forEach((ch, i) => put(g, off + i, y, ch))); return g; };
+const fromRows = (top, list, map = {}) => {
+  const g = blank();
+  list.forEach((row, i) => [...row].forEach((ch, x) => { if (ch !== '.') put(g, x, top + i, map[ch] || ch); }));
+  return g;
+};
 function outline(g) {
   const o = g.map((r) => [...r]);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -140,42 +121,42 @@ function outline(g) {
   }
   return o;
 }
-function sword(blade, bladeLight) {
+function sword() {
   const g = blank();
-  for (let i = 6; i <= 14; i++) { put(g, i, 15 - i, bladeLight); put(g, i - 1, 15 - i, blade); }
-  put(g, 14, 1, bladeLight); // tip
-  for (let j = -2; j <= 2; j++) put(g, 5 + j, 10 + j, 'y');
-  for (let i = 2; i <= 4; i++) put(g, i, 15 - i, 'b');
-  put(g, 1, 14, 'y');
+  for (let y = 2; y <= 9; y++) { put(g, 13 - y, y, 'w'); put(g, 14 - y, y, 's'); put(g, 15 - y, y, 'i'); }
+  put(g, 12, 1, 'w'); put(g, 13, 1, 'w'); put(g, 14, 1, 's'); put(g, 14, 2, 'i');
+  [[2, 7], [3, 7], [3, 8], [4, 8], [4, 9], [5, 9], [5, 10], [6, 10], [6, 11], [7, 11], [7, 12], [8, 12]].forEach(([x, y]) => put(g, x, y, y % 2 ? 'y' : 'o'));
+  [[4, 11], [3, 11], [3, 12], [2, 12], [2, 13]].forEach(([x, y]) => put(g, x, y, 'b'));
+  put(g, 1, 13, 'y'); put(g, 1, 14, 'o'); put(g, 2, 14, 'y');
   return g;
 }
-function shield(base, trim) {
+function shield() {
   const g = blank();
   for (let y = 1; y <= 14; y++) {
-    const hw = y <= 9 ? 6 : Math.max(0, 6 - (y - 9) * 1.3);
-    for (let x = 0; x < N; x++) { const d = Math.abs(x - 7.5); if (d <= hw) put(g, x, y, d > hw - 1 || y === 1 ? trim : base); }
+    const hw = y <= 8 ? 6 : Math.max(0.5, 6 - (y - 8) * 1.05);
+    for (let x = 0; x < N; x++) {
+      const d = Math.abs(x - 7.5);
+      if (d <= hw) put(g, x, y, d > hw - 1 || y === 1 ? (x < 8 ? 'q' : 'i') : (x < 8 ? 'g' : 'h'));
+    }
   }
-  for (let y = 3; y <= 11; y++) { put(g, 7, y, 'y'); put(g, 8, y, 'y'); }
-  for (let x = 5; x <= 10; x++) { put(g, x, 5, 'y'); put(g, x, 6, 'y'); }
+  for (let y = 3; y <= 11; y++) { put(g, 7, y, 'y'); put(g, 8, y, 'o'); }
+  for (let x = 4; x <= 11; x++) { put(g, x, 5, 'y'); put(g, x, 6, x < 8 ? 'y' : 'o'); }
   return g;
 }
-const helmet = (c, l, d) => rows([
-  [2, 4, 'llcccccc'], [3, 3, 'lllccccccd'], [4, 2, 'llllcccccddd'], [5, 2, 'lcccccccccdd'], [6, 2, 'cccccccccccd'],
-  [7, 2, 'cckkkkkkkkcd'], [8, 2, 'cckkkkkkkkcd'], [9, 2, 'ccc......ccd'], [10, 2, 'ccc......ccd'], [11, 2, 'cdd......ddd']
-]).map((r) => r.map((ch) => ({ c, l, d }[ch] ?? ch)));
-const gemstone = (c, l, d) => rows([
-  [2, 5, 'llllcc'], [3, 3, 'lllllccccd'], [4, 2, 'llllcccccddd'], [5, 2, 'lllcccccccdd'], [6, 3, 'lcccccccdd'],
-  [7, 4, 'ccccccdd'], [8, 5, 'ccccdd'], [9, 6, 'ccdd'], [10, 7, 'cd']
-]).map((r) => r.map((ch) => ({ c, l, d }[ch] ?? ch)));
-const crown = () => rows([
-  [3, 2, 'y....yy....y'], [4, 2, 'yy..yyyy..yy'], [5, 2, 'yyyyyyyyyyyy'], [6, 2, 'ylyyyyyyyyyo'], [7, 2, 'yyyyyyyyyyyo'],
-  [8, 2, 'yyyrryyrryyo'], [9, 2, 'oooooooooooo']
+const chestplate = () => fromRows(2, [
+  '..llc......cdd..', '..lccc....cccd..', '..lcccccccccdd..', '..lcclllccccdd..', '..dd.lccccd.dd..',
+  '.....lccccd.....', '.....lccccd.....', '....lccccccd....', '....lccccccd....', '....lcccccdd....', '....dddddddd....'
+], { l: '#a6f4ee', c: '#35c4bd', d: '#1c807b' });
+const emerald = () => fromRows(2, [
+  '......llcc......', '.....llcccd.....', '....llccccdd....', '...llccllccdd...', '...lccllcccdd...',
+  '...lccclccddd...', '...lcccccccdd...', '....ccccccdd....', '.....cccddd.....', '......cddd......'
+], { l: '#9df5b6', c: '#2fbf5f', d: '#16753a' });
+const crown = () => fromRows(2, [
+  '.......yy.......', '..y....yy....y..', '..yy..yyyy..yo..', '..yyyyyyyyyyyo..', '..ylyyyyyyyyyo..',
+  '..ylyrryyeeyyo..', '..yyyrryyeeyyo..', '..oooooooooooo..', '..yyyyyyyyyyyo..'
 ]);
-const ICONS = [
-  () => sword('s', 'w'), () => shield('i', 'q'), () => helmet('#37c6c0', '#9ff2ee', '#1b7f7a'),
-  () => gemstone('#2fbf5f', '#8cf0a8', '#177a3a'), crown
-];
-const PAL = { k: '#1b1b22', y: '#f4c542', o: '#b8860b', l: '#fff3b0', b: '#7a4b22', r: '#e04a4a', s: '#aeb7c0', w: '#e6ebef', i: '#8d99a6', q: '#c9d2da' };
+const ICONS = [sword, shield, chestplate, emerald, crown];
+const PAL = { k: '#15151b', y: '#f4c542', o: '#b8860b', l: '#fff3b0', b: '#7a4b22', r: '#e04a4a', e: '#4cc3f0', s: '#c3ccd4', w: '#f2f5f7', i: '#7f8c99', q: '#d3dbe2', g: '#5d6a78', h: '#48535f' };
 function svgOf(g, cls) {
   let r = '';
   outline(g).forEach((row, y) => row.forEach((ch, x) => { if (ch !== '.') r += `<rect x="${x}" y="${y}" width="1" height="1" fill="${PAL[ch] || ch}"/>`; }));
@@ -188,7 +169,7 @@ export function coinIcon(i, cls = 'gem') {
   const spots = [[[8, 8, 7]], [[5, 5.5, 5.5], [10, 10, 5.5]], [[4.5, 10.5, 5], [11, 10.5, 5], [8, 4.5, 5]], [[4.5, 4.5, 4.7], [11, 4.5, 4.7], [4.5, 11, 4.7], [11, 11, 4.7]]][Math.min(i, 3)];
   const g = blank();
   for (const [cx, cy, rad] of spots) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const d = Math.hypot(x + .5 - cx - .5, y + .5 - cy - .5);
+    const d = Math.hypot(x - cx, y - cy);
     if (d > rad) continue;
     g[y][x] = d > rad - 1.1 ? 'o' : (x + y < cx + cy - rad * .6 ? 'l' : 'y');
     if (rad > 6 && Math.abs(x - cx) <= 1 && Math.abs(y - cy) <= 3 && d < rad - 2) g[y][x] = 'o';
@@ -196,73 +177,125 @@ export function coinIcon(i, cls = 'gem') {
   return svgOf(g, cls);
 }
 
-/* ---------- hero scene: a small pixel landscape painted on a canvas ---------- */
+/* ---------- hero scene: a blocky night in the overworld, painted on a canvas ---------- */
 export function paintScene(canvas) {
-  const W = 192, H = 108;
+  const W = 320, H = 180, B = 6;
   canvas.width = W; canvas.height = H;
   const g = canvas.getContext('2d');
-  let seed = 7;
+  let seed = 11;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const px = (x, y, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   const mix = (a, b, t) => {
-    const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16);
-    const ch = [16, 8, 0].map((s) => Math.round(((A >> s) & 255) * (1 - t) + ((B >> s) & 255) * t));
+    const A = parseInt(a.slice(1), 16), C = parseInt(b.slice(1), 16);
+    const ch = [16, 8, 0].map((s) => Math.round(((A >> s) & 255) * (1 - t) + ((C >> s) & 255) * t));
     return '#' + ch.map((v) => v.toString(16).padStart(2, '0')).join('');
   };
-  // sky: stepped bands with a dithered seam between bands
-  const bands = 14, top = '#070b13', hor = '#22384f';
-  const bayer = [[0, 2], [3, 1]];
-  for (let y = 0; y < H * 0.78; y++) {
-    const t = y / (H * 0.78) * bands;
-    const k = Math.floor(t), frac = t - k;
+  const pick = (list) => list[Math.floor(rnd() * list.length)];
+
+  // sky: stepped bands with a dithered seam
+  const bands = 18, bayer = [[0, 2], [3, 1]];
+  for (let y = 0; y < H; y++) {
+    const t = Math.min(1, y / 140) * bands, k = Math.floor(t), frac = t - k;
     for (let x = 0; x < W; x++) {
       const step = k + (frac > (bayer[y & 1][x & 1] + 0.5) / 4 ? 1 : 0);
-      px(x, y, mix(top, hor, Math.min(1, step / bands)));
+      px(x, y, mix('#070b13', '#2b4a68', Math.min(1, step / bands)));
     }
   }
-  // stars
-  for (let i = 0; i < 70; i++) {
-    const x = Math.floor(rnd() * W), y = Math.floor(rnd() * H * 0.5);
-    px(x, y, rnd() > .8 ? '#e9eef5' : '#6c7b8f');
-  }
-  // moon
-  px(112, 10, '#e8edf2', 9, 9); px(114, 12, '#cfd7df', 3, 3); px(118, 15, '#cfd7df', 2, 2);
-  // far ridge
-  const ridge = (x) => 64 + Math.sin(x / 17) * 5 + Math.sin(x / 7.3) * 2;
-  for (let x = 0; x < W; x++) px(x, Math.round(ridge(x)), '#16273a', 1, H);
-  // near terrain: low on the left (where the headline sits), higher on the right
-  const height = (x) => {
-    const slope = 74 - Math.max(0, x - 70) * 0.2;
-    return Math.round(slope + Math.sin(x / 11) * 2 + Math.sin(x / 4.1) * 1);
-  };
-  for (let x = 0; x < W; x++) {
-    const h = height(x);
-    px(x, h, '#4aa655');
-    px(x, h + 1, '#3a8a46');
-    px(x, h + 2, '#2f6f3a');
-    for (let y = h + 3; y < h + 8; y++) px(x, y, (x + y) % 5 === 0 ? '#4d3a2a' : '#5a4331');
-    for (let y = h + 8; y < H; y++) px(x, y, (x * 7 + y * 3) % 9 === 0 ? '#2b3036' : '#343a41');
-  }
-  // trees
-  [14, 30, 52, 96, 111, 188].forEach((x) => {
-    const h = height(x), th = 4 + (x % 3);
-    px(x, h - th, '#4d3a2a', 1, th);
-    px(x - 2, h - th - 3, '#2d6a3a', 5, 3);
-    px(x - 1, h - th - 4, '#3a8a46', 3, 1);
-  });
-  // castle on the right hill
-  const cx = 138, base = height(cx + 20);
-  const wall = '#46505a', wallL = '#56626d', dark = '#323a42';
-  px(cx, base - 18, wall, 40, 18); px(cx, base - 18, wallL, 40, 1);
-  for (let i = 0; i < 40; i += 4) px(cx + i, base - 21, wall, 2, 3);
-  px(cx + 6, base - 36, wall, 10, 18); px(cx + 26, base - 30, wall, 10, 12);
-  for (let i = 0; i < 10; i += 4) { px(cx + 6 + i, base - 39, wall, 2, 3); px(cx + 26 + i, base - 33, wall, 2, 3); }
-  px(cx + 17, base - 9, dark, 6, 9);
-  [[9, -31], [9, -25], [29, -25]].forEach(([dx, dy]) => px(cx + dx, base + dy, '#f0b050', 2, 3));
-  px(cx + 3, base - 12, '#f0b050', 2, 3); px(cx + 33, base - 12, '#f0b050', 2, 3);
-  // flag
-  px(cx + 10, base - 46, '#2a3138', 1, 7); px(cx + 11, base - 46, '#c9503e', 4, 3);
-  // torches along the path
-  [[104, 0], [120, 0]].forEach(([x]) => { const h = height(x); px(x, h - 4, '#6a5238', 1, 4); px(x, h - 6, '#f0b050', 1, 2); });
-}
+  for (let i = 0; i < 150; i++) px(Math.floor(rnd() * W), Math.floor(rnd() * 100), rnd() > .85 ? '#eef3f8' : '#5f7189');
+  [[96, 30], [214, 36], [300, 28], [150, 62]].forEach(([x, y]) => { px(x - 1, y, '#9fb2c8', 3, 1); px(x, y - 1, '#9fb2c8', 1, 3); px(x, y, '#ffffff'); });
 
+  // square moon, as in the game
+  px(160, 28, 'rgba(190,210,235,.07)', 34, 34); px(165, 33, 'rgba(190,210,235,.10)', 24, 24);
+  px(169, 37, '#e9eef4', 16, 16); px(172, 40, '#cbd5e0', 4, 4); px(179, 45, '#cbd5e0', 3, 3); px(173, 48, '#d6dee7', 2, 2);
+
+  // flat clouds
+  const cloud = (x, y, w) => { px(x, y, 'rgba(160,185,215,.11)', w, 5); px(x + 8, y - 4, 'rgba(160,185,215,.11)', w - 20, 4); };
+  cloud(20, 52, 54); cloud(112, 74, 40); cloud(262, 46, 46);
+
+  // far mountains with snow, then a pine ridge
+  const stair = (v, s) => Math.round(v / s) * s;
+  for (let x = 0; x < W; x += 4) {
+    const h = stair(112 - Math.abs(Math.sin(x / 41)) * 28 - Math.sin(x / 13) * 5, 4);
+    px(x, h, '#1d344e', 4, H - h);
+    if (h < 92) px(x, h, '#37557a', 4, 2);
+  }
+  for (let x = 0; x < W; x += 2) px(x, stair(124 + Math.sin(x / 29) * 7, 2), '#122638', 2, H);
+  for (let x = 3; x < W; x += 7 + Math.floor(rnd() * 5)) {
+    const base = 126 + Math.sin(x / 29) * 7, th = 8 + Math.floor(rnd() * 9);
+    for (let i = 0; i < th; i += 2) { const w = 1 + Math.floor(i / 2.4); px(x - w, Math.round(base - th + i), '#0f2131', w * 2 + 1, 2); }
+  }
+
+  // blocky foreground
+  const surface = (x) => (x < 96 ? 168 : x < 120 ? 156 : x < 144 ? 150 : x < 174 ? 144 : x < 198 ? 138 : x < 204 ? 132 : x < 300 ? 126 : 132);
+  const block = (x, y, tones) => {
+    px(x, y, tones[0], B, B);
+    for (let i = 0; i < 6; i++) px(x + Math.floor(rnd() * B), y + Math.floor(rnd() * B), pick(tones));
+    px(x, y + B - 1, 'rgba(0,0,0,.16)', B, 1); px(x + B - 1, y, 'rgba(0,0,0,.14)', 1, B);
+  };
+  for (let x = 0; x < W; x += B) {
+    const top = surface(x);
+    for (let y = top; y < H; y += B) {
+      const depth = (y - top) / B;
+      if (x < 96) block(x, y, ['#7d7050', '#8c7e59', '#6c6146']);
+      else if (depth < 2) block(x, y, ['#5b432f', '#6a4f38', '#4c3827']);
+      else {
+        block(x, y, ['#363d45', '#404850', '#2d333a']);
+        const ore = rnd();
+        if (ore > .955) { const c = ore > .978 ? '#35c4bd' : '#d9ae3a'; px(x + 1, y + 1, c, 2, 2); px(x + 3, y + 3, c); }
+      }
+    }
+    if (x >= 96) {
+      px(x, top, '#57b862', B, 2); px(x, top + 2, '#3f9a4b', B, 1);
+      for (let i = 0; i < B; i++) if (rnd() > .55) px(x + i, top + 3, '#3f9a4b', 1, 1 + Math.floor(rnd() * 2));
+      if (rnd() > .6) px(x + Math.floor(rnd() * B), top - 2, '#57b862', 1, 2);
+    }
+  }
+  // lake with ripples
+  px(0, 156, 'rgba(30,80,128,.88)', 96, 12); px(0, 156, '#5b8fbf', 96, 1);
+  for (let i = 0; i < 26; i++) px(Math.floor(rnd() * 88), 158 + Math.floor(rnd() * 9), 'rgba(160,205,240,.35)', 3 + Math.floor(rnd() * 6), 1);
+
+  // oak trees
+  const tree = (x, ground, h) => {
+    px(x, ground - h, '#4a3524', 4, h); px(x, ground - h, '#3a291c', 1, h);
+    const leaf = (lx, ly, w, hh) => {
+      px(lx, ly, '#27603a', w, hh);
+      for (let i = 0; i < (w * hh) / 5; i++) px(lx + Math.floor(rnd() * w), ly + Math.floor(rnd() * hh), pick(['#347a47', '#1d4c2e', '#3f9152']));
+    };
+    leaf(x - 8, ground - h - 8, 20, 10); leaf(x - 4, ground - h - 14, 12, 6);
+  };
+  tree(126, 150, 12); tree(186, 138, 16); tree(308, 132, 14);
+
+  // castle
+  const brick = (x, y, w, h) => {
+    px(x, y, '#525d69', w, h);
+    for (let row = 0; row < h; row += 4) {
+      px(x, y + row + 3, '#404a55', w, 1);
+      for (let c = (row / 4) % 2 ? 3 : 7; c < w; c += 8) px(x + c, y + row, '#404a55', 1, 3);
+    }
+    px(x, y, '#6a7684', w, 1); px(x + w - 3, y, 'rgba(0,0,0,.22)', 3, h);
+  };
+  const merlons = (x, y, w) => { for (let i = 0; i + 4 <= w; i += 7) brick(x + i, y - 5, 4, 5); };
+  const roof = (x, y, w) => { for (let i = 0; i * 2 < w; i++) { px(x + i, y - 3 * (i + 1), '#8a403a', w - i * 2, 3); px(x + i, y - 3 * (i + 1), '#a8554a', w - i * 2, 1); } };
+  const flag = (x, y) => { px(x, y - 12, '#8b97a3', 1, 12); px(x + 1, y - 12, '#62d26f', 9, 3); px(x + 1, y - 9, '#47a854', 6, 2); };
+  const windowAt = (x, y) => {
+    px(x - 2, y - 2, 'rgba(246,181,82,.16)', 8, 11);
+    px(x - 1, y - 1, '#2a3038', 6, 9); px(x, y, '#f8bd58', 4, 7); px(x, y, '#ffe09a', 4, 2); px(x, y + 3, '#2a3038', 4, 1);
+  };
+  brick(222, 98, 66, 28); merlons(224, 98, 64);
+  brick(240, 72, 30, 54); merlons(240, 72, 30);
+  brick(210, 84, 18, 42); roof(208, 84, 22);
+  brick(282, 90, 18, 36); roof(280, 90, 22);
+  flag(219, 51); flag(255, 67); flag(291, 57);
+  windowAt(217, 92); windowAt(217, 108); windowAt(289, 98); windowAt(246, 80); windowAt(260, 80); windowAt(253, 92);
+  windowAt(231, 106); windowAt(274, 106);
+  // gate with torches
+  px(247, 110, '#161b21', 16, 16); px(249, 108, '#161b21', 12, 2); px(250, 112, '#3b2a1c', 10, 14); px(255, 112, '#1f1610', 1, 14);
+  const torch = (x, ground) => {
+    px(x - 5, ground - 16, 'rgba(246,181,82,.10)', 12, 14); px(x - 2, ground - 13, 'rgba(246,181,82,.18)', 6, 8);
+    px(x, ground - 7, '#6a5238', 2, 7); px(x, ground - 10, '#f8bd58', 2, 3); px(x, ground - 10, '#ffe9ad', 1, 1);
+  };
+  torch(242, 126); torch(266, 126); torch(163, 144); torch(204, 126);
+
+  // fireflies
+  [[112, 142], [135, 128], [152, 134], [178, 124], [198, 118], [310, 108]].forEach(([x, y]) => px(x, y, '#d8f27a'));
+}

@@ -119,13 +119,18 @@ function orderLink(what) {
   return `https://wa.me/${num}?text=${encodeURIComponent(text)}`;
 }
 
+// starter text from a fresh install is never shown to visitors
+const PLACEHOLDER = /^(benefit (one|two)|edit this rank description and its benefits in the admin panel\.)$/i;
+const real = (t) => (PLACEHOLDER.test(String(t).trim()) ? '' : t);
+
 function rankCard(r, i, compact = false) {
+  const desc = real(r.description), perks = lines(r.benefits).filter(real);
   return html`<article class="rank notch" style="--c:${r.color}">
-    ${rankIcon(i)}
+    <div class="slot">${rankIcon(i)}</div>
     <h3>${r.name}</h3>
     <div class="price">${usd(r.price_cents)}</div>
-    <p class="desc">${r.description}</p>
-    <ul>${lines(r.benefits).map((b) => html`<li>${icon('check')}<span>${b}</span></li>`)}</ul>
+    <p class="desc">${desc || (perks.length ? '' : 'Ask staff what this rank includes')}</p>
+    <ul>${perks.map((b) => html`<li>${icon('check')}<span>${b}</span></li>`)}</ul>
     <a class="btn" href="${orderLink(`the ${r.name} rank (${usd(r.price_cents)})`)}" target="_blank" rel="noopener">${brand('whatsapp')}Order ${r.name}</a>
   </article>`;
 }
@@ -133,10 +138,10 @@ const ranksGrid = (compact) => S.ranks.length
   ? html`<div class="ranks ${compact ? 'compact' : ''}">${S.ranks.map((r, i) => rankCard(r, i, compact))}</div>`
   : html`<div class="empty card">No ranks are for sale right now.</div>`;
 
-const gemColors = ['#62d26f', '#4cc3f0', '#b58bff', '#ffb83d'];
+
 const packsGrid = () => S.packages.length
   ? html`<div class="coins">${S.packages.map((p, i) => html`<article class="pack notch">
-      ${coinIcon(i)}
+      <div class="slot">${coinIcon(i)}</div>
       <div class="amt">${n0(p.coins)}</div><div class="nm">${p.name}</div>
       <div class="pr">${usd(p.price_cents)}</div>
       <a class="btn" href="${orderLink(`${n0(p.coins)} coins (${usd(p.price_cents)})`)}" target="_blank" rel="noopener">${brand('whatsapp')}Order coins</a></article>`)}</div>`
@@ -273,18 +278,19 @@ function viewHosting() {
 
 /* ---------- auth ---------- */
 function viewAuth(mode) {
-  if (S.user) { location.hash = '#/account'; return; }
-  const reg = mode === 'register';
-  mount(main, html`<div class="auth"><h1>${reg ? 'Create account' : 'Log in'}</h1>
-    <p class="sub">${reg ? 'Use your Minecraft username so staff can deliver your purchases.' : 'See your orders, invoices and coin balance.'}</p>
+  const lite = S.features?.accounts === false; // Cloudflare version: staff login only
+  if (S.user) { location.hash = lite ? '#/admin' : '#/account'; return; }
+  const reg = !lite && mode === 'register';
+  mount(main, html`<div class="auth"><h1>${reg ? 'Create account' : lite ? 'Staff log in' : 'Log in'}</h1>
+    <p class="sub">${reg ? 'Use your Minecraft username so staff can deliver your purchases.' : lite ? 'Edit ranks, coin packages and website text' : 'See your orders, invoices and coin balance.'}</p>
     <form class="form" id="f" novalidate>
-      <label class="f">${reg ? 'Minecraft username' : 'Username or email'}<input class="input" name="username" autocomplete="username" required maxlength="64"></label>
+      <label class="f">${reg ? 'Minecraft username' : lite ? 'Username' : 'Username or email'}<input class="input" name="username" autocomplete="username" required maxlength="64"></label>
       ${reg ? html`<label class="f">Email<input class="input" type="email" name="email" autocomplete="email" required maxlength="120"></label>` : ''}
       <label class="f">Password<input class="input" type="password" name="password" autocomplete="${reg ? 'new-password' : 'current-password'}" required minlength="${reg ? 8 : 1}" maxlength="72"></label>
       ${reg ? html`<p class="hint">At least 8 characters.</p>` : ''}
       <div class="err" id="err" role="alert"></div>
       <button class="btn primary lg block">${reg ? 'Create account' : 'Log in'}</button></form>
-    <p class="alt">${reg ? html`Already registered? <a href="#/login">Log in</a>` : html`New here? <a href="#/register">Create an account</a>`}
+    <p class="alt" ${lite ? raw('hidden') : ''}>${reg ? html`Already registered? <a href="#/login">Log in</a>` : html`New here? <a href="#/register">Create an account</a>`}
       ${!reg && S.features?.passwordReset ? html`<br><a href="#/forgot">Forgot your password?</a>` : ''}</p></div>`);
   $('#f').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -294,7 +300,7 @@ function viewAuth(mode) {
       const r = await api(reg ? '/auth/register' : '/auth/login', { method: 'POST', body });
       S.user = r.user; renderChrome();
       const next = sessionStorage.getItem('next'); sessionStorage.removeItem('next');
-      location.hash = next && next.startsWith('#/') ? next : '#/account';
+      location.hash = next && next.startsWith('#/') ? next : (lite ? '#/admin' : '#/account');
     } catch (er) { $('#err').textContent = er.message; btn.disabled = false; }
   });
 }
@@ -415,6 +421,7 @@ const STATUS_LABEL = { pending: 'Pending payment', approved: 'Approved', complet
 const VERIFY = { pending: 'Payment awaiting verification', approved: 'Payment verified', completed: 'Payment verified', rejected: 'Payment rejected', cancelled: 'Cancelled' };
 
 async function viewAccount() {
+  if (S.features?.accounts === false) { location.hash = S.user ? '#/admin' : '#/'; return; }
   if (needLogin()) return;
   let tab = sessionStorage.getItem('acctTab') || 'orders';
   const draw = async () => {
