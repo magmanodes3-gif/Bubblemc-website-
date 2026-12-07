@@ -8,7 +8,8 @@
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
   },
+  "routes": [{ "pattern": "store.bubblemc.xyz", "custom_domain": true }],
   "d1_databases": [
-    { "binding": "DB", "database_name": "bubblemc", "database_id": "REPLACE_WITH_ID_FROM_wrangler_d1_create" }
+    { "binding": "DB", "database_name": "bubblemc", "database_id": "16c6ca02-b739-43f3-b0f6-6b20631ca48d" }
   ]
 }
